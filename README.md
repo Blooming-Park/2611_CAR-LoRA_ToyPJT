@@ -19,6 +19,28 @@ CAR-LoRA(Compression-Aware Robust LoRA, ICLR 2026)를 처음 제안한 논문을
 | H4 여러 종류 압축을 섞어야 둘 다 강해진다 | 부록 표 5 |
 | H5 INT3/INT2 극단 양자화의 한계 | 부록 표 7 |
 
+## 결과 요약
+
+Qwen2.5-0.5B · CommonsenseQA 검증 세트 1,221문항 · seed 3개 평균 (찍기 수준 20%)
+
+| 평가 압축 | 일반 LoRA | CAR-LoRA | 차이 |
+| --- | --- | --- | --- |
+| 압축 없음 (BF16) | 66.1 | 64.6 | −1.5 |
+| INT4 | 62.5 | 62.7 | +0.2 |
+| INT3 (학습에 없던 압축) | 20.7 | 51.4 | +30.7 |
+| 구조적 프루닝 10% | 20.1 | 61.0 | +40.9 |
+| 구조적 프루닝 30% (학습 강도의 3배) | 19.0 | 38.2 | +19.2 |
+| 레이어 스킵 2개 (조합 3개 평균) | 33.3 | 45.1 | +11.9 |
+| 레이어 스킵 5개 (학습 강도의 2.5배) | 21.6 | 38.0 | +16.5 |
+
+- 논문 주장 중 "일반 LoRA는 강한 압축에 약하다", "어댑터 하나가 포맷별 QLoRA와 비슷하다", "학습 때 안 본 압축에도 일반화된다"는 재현됐습니다.
+- "여러 종류를 섞어야 둘 다 강해진다"(부록 표 5)는 재현되지 않았습니다. 구조 압축(프루닝+스킵)만으로 학습한 어댑터가 양자화를 포함한 모든 축에서 가장 강하거나 대등했습니다.
+- 한계: 보정 없는 단순 프루닝이라 어댑터 없는 베이스 모델도 프루닝 5%에서 찍기 수준이 됩니다. 레이어 스킵은 어떤 레이어를 건너뛰는지에 따라 결과가 크게 달라집니다.
+
+세부 결과: [`results/full/report.md`](results/full/report.md) · [`results/sweep_full/sweep_report.md`](results/sweep_full/sweep_report.md) · [`results/preflight/report.md`](results/preflight/report.md)
+
+![압축 강도 스윕](results/sweep_full/sweep_main.png)
+
 ## 구조
 
 ```
@@ -90,5 +112,6 @@ python scripts/sweep.py --source /workspace/full_results
 - [x] preflight 파이프라인 구현 (CPU smoke test 통과)
 - [x] RunPod preflight 실행 및 결과 검토
 - [x] 전체 실험 (seed 3개, 167.9분)
-- [ ] 압축 강도 스윕 (평가 전용)
+- [x] 압축 강도 스윕 (평가 전용, 22.5분)
+- [x] 결과 문서 정리
 - [ ] 스터디 발표 자료
