@@ -1,0 +1,7 @@
+# Preflight: same pipeline on 1/10 of the data, one seed.
+# Purpose: check that every arm trains and evaluates, and estimate full run time.
+inherit: full.yaml
+run_name: preflight
+train_fraction: 0.1          # ~975 train questions
+eval_fraction: 0.1           # ~123 validation questions
+seeds: [0]
