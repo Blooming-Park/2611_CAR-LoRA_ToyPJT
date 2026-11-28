@@ -83,6 +83,31 @@ def check_operators(model_dir: Path):
     print("[ok] STE backward, SP masks base+LoRA, quant swap, LS bypass")
 
 
+def check_sweep(model_dir: Path, data_dir: Path):
+    """Strength sweep on the smoke adapters; reloaded adapters must reproduce run.py's numbers."""
+    import pandas as pd
+
+    cmd = [sys.executable, str(ROOT / "scripts" / "sweep.py"), "--source", str(ROOT / "results" / "smoke"),
+           "--run-name", "smoke_sweep", "--model", str(model_dir), "--dataset", str(data_dir),
+           "--set", "bits=[16,8,4,2]", "prune_ratios=[0.0,0.1,0.3]", "skip_layers=[0,1,2]", "skip_orders=2"]
+    subprocess.run(cmd, check=True)
+    out = ROOT / "results" / "smoke_sweep"
+    sw = pd.read_csv(out / "sweep.csv")
+    m = pd.read_csv(ROOT / "results" / "smoke" / "metrics.csv")
+    for (arm, seed, axis, strength, op) in [("lora", 0, "bits", 16, "bf16"), ("carlora", 0, "bits", 8, "int8"),
+                                            ("carlora", 0, "prune_ratios", 0.1, "sp"),
+                                            ("zero_shot", 0, "bits", 4, "int4")]:
+        a = sw[(sw.arm == arm) & (sw.seed == seed) & (sw.axis == axis) & (sw.strength == strength)].iloc[0]
+        b = m[(m.arm == arm) & (m.seed == seed) & (m.eval_op == op)].iloc[0]
+        assert abs(a["acc"] - b["acc"]) < 1e-6 and abs(a["nll"] - b["nll"]) < 1e-4, (arm, axis, strength, a, b)
+    # nested skips: 2 orders per k>0
+    assert (sw[(sw.axis == "skip_layers") & (sw.strength == 2)].groupby(["arm", "seed"]).size() == 2).all()
+    for f in ("sweep_report.md", "sweep_main.png", "sweep_ablation.png", "sweep_summary.csv"):
+        assert (out / f).exists(), f
+    print((out / "sweep_report.md").read_text())
+    print("[ok] sweep reproduces run.py numbers from saved adapters")
+
+
 def make_tiny_model(d: Path):
     from tokenizers import Tokenizer, models, pre_tokenizers
     from transformers import PreTrainedTokenizerFast, Qwen2Config, Qwen2ForCausalLM
@@ -127,10 +152,11 @@ def main():
                "--set", "train_fraction=1.0", "eval_fraction=1.0", "inner_steps=5", "lr=0.002",
                "--epochs-scale", "0.4"]
         subprocess.run(cmd, check=True)
-    rep = ROOT / "results" / "smoke" / "report.md"
-    assert rep.exists()
-    print(rep.read_text())
-    assert "FAIL" not in rep.read_text().split("## 2.")[0], "a sanity check failed"
+        rep = ROOT / "results" / "smoke" / "report.md"
+        assert rep.exists()
+        print(rep.read_text())
+        assert "FAIL" not in rep.read_text().split("## 2.")[0], "a sanity check failed"
+        check_sweep(t / "model", t / "data")
     print("[ok] smoke test passed")
 
 

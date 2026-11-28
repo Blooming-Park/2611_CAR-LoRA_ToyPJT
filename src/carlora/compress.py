@@ -35,7 +35,7 @@ NF4_CODE = torch.tensor([
 _FP4_POS = torch.tensor([0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0]) / 6.0
 FP4_CODE = torch.unique(torch.cat([-_FP4_POS, _FP4_POS]))
 
-QUANT_OPS = {"int8", "int4", "int3", "int2", "nf4", "fp4"}
+QUANT_OPS = {"int8", "int6", "int5", "int4", "int3", "int2", "nf4", "fp4"}
 ALL_OPS = QUANT_OPS | {"bf16", "sp", "ls"}
 
 
@@ -126,6 +126,7 @@ class CompressionManager:
             lin.forward = types.MethodType(_patched_forward, lin)
         self._hooks: List = []
         self._prune_masks = self._build_prune_masks()
+        self.fixed_skip: Optional[List[int]] = None  # set by the strength sweep (nested layer choice)
         self.current = "bf16"
 
     # ---- structured pruning masks (fixed, from W0 magnitude) ----
@@ -141,6 +142,11 @@ class CompressionManager:
                 mask[score.topk(k, largest=False).indices] = 0.0
             masks[i] = mask
         return masks
+
+    def set_prune_ratio(self, ratio: float):
+        """Rebuild masks for a new ratio. Masks are nested: a higher ratio prunes a superset."""
+        self.prune_ratio = ratio
+        self._prune_masks = self._build_prune_masks()
 
     def apply(self, op: str, rng: Optional[random.Random] = None):
         self.restore()
@@ -161,7 +167,10 @@ class CompressionManager:
             rng = rng or random.Random(0)
             n = len(self.layers)
             # keep the first and last layer, skip `skip_layers` of the middle ones
-            chosen = rng.sample(range(1, n - 1), min(self.skip_layers, n - 2))
+            if self.fixed_skip is not None:
+                chosen = list(self.fixed_skip)
+            else:
+                chosen = rng.sample(range(1, n - 1), min(self.skip_layers, n - 2))
             for i in chosen:
                 self._hooks.append(self.layers[i].register_forward_hook(_skip_hook, with_kwargs=True))
             self.skipped = sorted(chosen)
