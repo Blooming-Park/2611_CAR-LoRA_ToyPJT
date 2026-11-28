@@ -9,16 +9,16 @@ seeds: [0, 1, 2]
 lora_r: 8                    # paper Sec. 4.1
 lora_alpha: 16
 lora_dropout: 0.05
-lr: 2.0e-4
-batch_size: 16
-eval_batch_size: 64
+lr: 4.0e-4                    # sqrt-scaled for batch 64 (was 2e-4 at batch 16)
+batch_size: 64
+eval_batch_size: 128
 max_length: 256
 log_every: 10
 
-inner_steps: 50              # steps per sampled compression operator (not given in paper)
+inner_steps: 12              # ~800 examples per sampled operator, same as 50 steps x batch 16
 backward: full_precision     # "compression-forward, full precision-backward"
 group_size: 64               # quantization block size
-prune_ratio: 0.2             # structured pruning of MLP channels
+prune_ratio: 0.1             # 0.2 put every arm at chance level on the 0.5B model (preflight 1)
 skip_layers: 2               # layers skipped under LS
 eval_skip_seed: 0            # fixed skipped layers at evaluation
 

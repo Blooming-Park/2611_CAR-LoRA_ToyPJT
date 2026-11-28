@@ -7,7 +7,7 @@
 CAR-LoRA(Compression-Aware Robust LoRA, ICLR 2026)를 처음 제안한 논문을 공부하고, 논문이 주장하는 **압축 강건성**을 직접 확인해 보기 위한 토이 프로젝트입니다. 범위는 논문에서 다룬 압축 관련 주제(3.2절, 4.2절, 4.4절, 부록 E.1, E.3)로 한정합니다.
 
 - 모델: `Qwen/Qwen2.5-0.5B` · 데이터: CommonsenseQA (검증 세트를 평가에 사용)
-- 압축 연산자: INT8, FP4, NF4 (fake-quant), 구조적 프루닝 20%, 레이어 스킵 2개
+- 압축 연산자: INT8, FP4, NF4 (fake-quant), 구조적 프루닝 10%, 레이어 스킵 2개
 - 학습 방법(arm): LoRA, 포맷별 QLoRA(INT8/NF4/FP4), CAR-LoRA, CAR-LoRA(NF4 제외), CAR-LoRA(양자화만 / 구조만)
 - 평가: 모든 arm × {BF16, INT8, NF4, FP4, INT4, INT3, INT2, SP, LS} 정확도 행렬
 
@@ -59,7 +59,7 @@ python scripts/run.py --config configs/full.yaml
 
 - 양자화는 학습·평가 모두 fake-quant(양자화 후 역양자화, 블록 64)로 시뮬레이션합니다. "QLoRA" arm은 같은 방식으로 고정 압축된 베이스 위에서 학습한 특화 어댑터입니다.
 - 순전파는 압축 가중치 C(W0), 역전파는 W0를 씁니다(`backward: full_precision`).
-- 논문에 없는 값은 고정했습니다: 안쪽 루프 50 스텝, 균등 샘플링, 프루닝 20%, 스킵 2개 레이어.
+- 논문에 없는 값은 고정했습니다: 안쪽 루프 12 스텝(배치 64, 연산자당 약 800문항), 균등 샘플링, 프루닝 10%, 스킵 2개 레이어.
 - 임베딩과 lm_head는 압축하지 않습니다.
 
 ## 진행 상황
