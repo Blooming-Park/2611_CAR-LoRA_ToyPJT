@@ -1,0 +1,24 @@
+# Compression-strength sweep (evaluation only, no training).
+# Re-evaluates the adapters saved by a finished run (results/<run>/adapters/*.pt)
+# while the compression gets stronger along three axes.
+#
+#   python scripts/sweep.py --source results/full
+#
+# Model, data and eval settings are read from the source run's meta.json.
+
+run_name: sweep_full
+
+# adapters to evaluate ("zero_shot" = base model without adapter)
+arms: [zero_shot, lora, qlora_int8, qlora_nf4, qlora_fp4, carlora,
+       carlora_unseen_nf4, carlora_quant_only, carlora_struct_only]
+
+# axis 1: weight quantization bit-width (16 = BF16, no quantization). INT-b, group 64
+bits: [16, 8, 6, 5, 4, 3, 2]
+# axis 2: structured pruning, fraction of MLP channels removed in every layer
+prune_ratios: [0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30]
+# axis 3: layer skipping, number of decoder layers skipped (of 24; first/last never skipped)
+skip_layers: [0, 1, 2, 3, 4, 5, 6]
+skip_orders: 3          # random layer orders averaged per point (nested: k+1 skips a superset of k)
+
+# strengths seen during CAR-LoRA training (marked on the plots)
+train_marks: {bits: 4, prune_ratios: 0.10, skip_layers: 2}   # CAR-LoRA saw INT8/NF4/FP4 (down to 4 bits)

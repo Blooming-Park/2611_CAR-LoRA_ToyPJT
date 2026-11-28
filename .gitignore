@@ -3,4 +3,5 @@ __pycache__/
 results/*/adapters/
 .venv/
 results/smoke/
+results/smoke_sweep/
 results_smoke.log
