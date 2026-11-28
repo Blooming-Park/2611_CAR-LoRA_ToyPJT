@@ -58,10 +58,11 @@ def check_operators(model_dir: Path):
             p.data.normal_()
     layer = cm.layers[1]
     up = layer.mlp.up_proj
-    h = torch.randn(2, 64)
+    wdtype = up.base_layer.weight.dtype
+    h = torch.randn(2, 64, device=dev, dtype=wdtype)
     cm.apply("sp")
     out = up(h)
-    mask = cm._prune_masks[1]
+    mask = cm._prune_masks[1].to(dev)
     assert (out[:, mask == 0] == 0).all() and (out[:, mask == 1] != 0).any()
     cm.restore()
     assert (up(h)[:, mask == 0] != 0).any()
@@ -74,7 +75,7 @@ def check_operators(model_dir: Path):
     # (3) layer skipping returns the layer input
     cm.apply("ls", _r.Random(0))
     assert len(cm.skipped) == 2 and 0 not in cm.skipped and len(cm.layers) - 1 not in cm.skipped
-    ids = torch.randint(0, 50, (1, 6))
+    ids = torch.randint(0, 50, (1, 6), device=dev)
     hs = model(input_ids=ids, output_hidden_states=True).hidden_states
     for i in cm.skipped:
         assert torch.allclose(hs[i], hs[i + 1]), i
