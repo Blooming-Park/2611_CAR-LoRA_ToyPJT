@@ -1,0 +1,8 @@
+torch>=2.3
+transformers>=4.56,<6
+peft>=0.17
+datasets>=2.19
+accelerate>=0.30
+pyyaml
+pandas
+matplotlib

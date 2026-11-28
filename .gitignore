@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+results/*/adapters/
+.venv/
+results/smoke/
+results_smoke.log

@@ -1,0 +1,39 @@
+# Full experiment (paper-scope: compression robustness only)
+run_name: full
+model: Qwen/Qwen2.5-0.5B
+dataset: tau/commonsense_qa
+train_fraction: 1.0          # 9,741 train questions
+eval_fraction: 1.0           # 1,221 validation questions (used as test set)
+seeds: [0, 1, 2]
+
+lora_r: 8                    # paper Sec. 4.1
+lora_alpha: 16
+lora_dropout: 0.05
+lr: 2.0e-4
+batch_size: 16
+eval_batch_size: 64
+max_length: 256
+log_every: 10
+
+inner_steps: 50              # steps per sampled compression operator (not given in paper)
+backward: full_precision     # "compression-forward, full precision-backward"
+group_size: 64               # quantization block size
+prune_ratio: 0.2             # structured pruning of MLP channels
+skip_layers: 2               # layers skipped under LS
+eval_skip_seed: 0            # fixed skipped layers at evaluation
+
+base_epochs: 5               # paper: baselines 5 epochs
+car_epochs: 20               # paper: CAR-LoRA 20 epochs
+
+# H1-H5 arms. train_ops = operators sampled during training
+arms:
+  - {name: lora,                train_ops: [bf16],                  epochs: base}
+  - {name: qlora_int8,          train_ops: [int8],                  epochs: base}
+  - {name: qlora_nf4,           train_ops: [nf4],                   epochs: base}
+  - {name: qlora_fp4,           train_ops: [fp4],                   epochs: base}
+  - {name: carlora,             train_ops: [int8, fp4, nf4, sp, ls], epochs: car}
+  - {name: carlora_unseen_nf4,  train_ops: [int8, fp4, sp, ls],      epochs: car}
+  - {name: carlora_quant_only,  train_ops: [int8, fp4, nf4],         epochs: car}
+  - {name: carlora_struct_only, train_ops: [sp, ls],                 epochs: car}
+
+eval_ops: [bf16, int8, nf4, fp4, int4, int3, int2, sp, ls]
